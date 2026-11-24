@@ -186,6 +186,52 @@ def check_reboot_required(cfg=None) -> CheckResult:
     requires_root=True,
     remediation="Enable AppArmor and ensure security profiles are loaded in enforce mode.",
 )
+
+
+@check(
+    check_id="SEC-02",
+    title="System logging service",
+    module="System Security",
+    severity=Severity.HIGH,
+    requires_root=False,
+    remediation="Ensure systemd-journald is enabled and active.",
+)
+def check_journald(cfg=None) -> CheckResult:
+    try:
+        output = get_journald_status()
+    except subprocess.CalledProcessError as exc:
+        return CheckResult(
+            check_id="SEC-02",
+            title="System logging service",
+            module="System Security",
+            severity=Severity.HIGH,
+            status=Status.ERROR,
+            message="Failed to retrieve systemd-journald status",
+            evidence=[str(exc)],
+        )
+    except FileNotFoundError:
+        return CheckResult(
+            check_id="SEC-02",
+            title="System logging service",
+            module="System Security",
+            severity=Severity.HIGH,
+            status=Status.ERROR,
+            message="systemctl command not found",
+        )
+
+    status, message, evidence = evaluate_journald_status(output)
+
+    return CheckResult(
+        check_id="SEC-02",
+        title="System logging service",
+        module="System Security",
+        severity=Severity.HIGH,
+        status=status,
+        message=message,
+        evidence=evidence,
+    )
+
+
 def check_apparmor(cfg=None) -> CheckResult:
     try:
         output = get_apparmor_status()
@@ -287,4 +333,41 @@ def evaluate_apparmor_status(output: str) -> tuple[Status, str, list[str]]:
         Status.PASS,
         f"AppArmor is loaded with {enforcing_count} enforcing profile(s)",
         evidence,
+    )
+
+
+def get_journald_status() -> str:
+    """Retrieve systemd-journald service status."""
+    result = subprocess.run(
+        ["systemctl", "is-active", "systemd-journald"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout.strip()
+
+
+def evaluate_journald_status(output: str) -> tuple[Status, str, list[str]]:
+    """Evaluate whether systemd-journald is active."""
+
+    status = output.strip().lower()
+
+    if status == "active":
+        return (
+            Status.PASS,
+            "systemd-journald is active",
+            ["Service state: active"],
+        )
+
+    if status in {"inactive", "failed"}:
+        return (
+            Status.FAIL,
+            f"systemd-journald is {status}",
+            [f"Service state: {status}"],
+        )
+
+    return (
+        Status.ERROR,
+        "Unable to determine systemd-journald service state",
+        [f"Service output: {output}"],
     )

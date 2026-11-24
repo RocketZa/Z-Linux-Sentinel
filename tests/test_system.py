@@ -1,4 +1,4 @@
-from sentinel.checks.system import evaluate_apt_periodic_config, check_reboot_required, evaluate_apparmor_status
+from sentinel.checks.system import evaluate_apt_periodic_config, check_reboot_required, evaluate_apparmor_status, evaluate_journald_status
 from sentinel.models import Status
 from unittest.mock import patch
 
@@ -115,3 +115,27 @@ def test_apparmor_missing_enforcing_count():
 
     assert status == Status.ERROR
     assert message == "Unable to determine enforcing profile count"
+
+
+def test_journald_active():
+    status, message, evidence = evaluate_journald_status("active")
+    assert status == Status.PASS
+    assert message == "systemd-journald is active"
+
+
+def test_journald_inactive():
+    status, message, evidence = evaluate_journald_status("inactive")
+    assert status == Status.FAIL
+    assert message == "systemd-journald is inactive"
+
+
+def test_journald_failed():
+    status, message, evidence = evaluate_journald_status("failed")
+    assert status == Status.FAIL
+    assert message == "systemd-journald is failed"
+
+
+def test_journald_unexpected_output():
+    status, message, evidence = evaluate_journald_status("unknown")
+    assert status == Status.ERROR
+    assert message == "Unable to determine systemd-journald service state"
