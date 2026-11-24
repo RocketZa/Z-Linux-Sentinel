@@ -176,3 +176,115 @@ def check_reboot_required(cfg=None) -> CheckResult:
         message="No pending system reboot detected",
         evidence=["/var/run/reboot-required does not exist"],
     )
+
+
+@check(
+    check_id="SEC-01",
+    title="AppArmor enforcement",
+    module="System Security",
+    severity=Severity.HIGH,
+    requires_root=True,
+    remediation="Enable AppArmor and ensure security profiles are loaded in enforce mode.",
+)
+def check_apparmor(cfg=None) -> CheckResult:
+    try:
+        output = get_apparmor_status()
+    except subprocess.CalledProcessError as exc:
+        return CheckResult(
+            check_id="SEC-01",
+            title="AppArmor enforcement",
+            module="System Security",
+            severity=Severity.HIGH,
+            status=Status.ERROR,
+            message="Failed to retrieve AppArmor status",
+            evidence=[str(exc)],
+        )
+    except FileNotFoundError:
+        return CheckResult(
+            check_id="SEC-01",
+            title="AppArmor enforcement",
+            module="System Security",
+            severity=Severity.HIGH,
+            status=Status.ERROR,
+            message="aa-status command not found",
+        )
+
+    status, message, evidence = evaluate_apparmor_status(output)
+
+    return CheckResult(
+        check_id="SEC-01",
+        title="AppArmor enforcement",
+        module="System Security",
+        severity=Severity.HIGH,
+        status=status,
+        message=message,
+        evidence=evidence,
+    )
+
+
+def get_apparmor_status() -> str:
+    """Retrieve AppArmor status information."""
+    result = subprocess.run(
+        ["aa-status"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout
+
+
+def evaluate_apparmor_status(output: str) -> tuple[Status, str, list[str]]:
+    """Evaluate AppArmor module and enforcing profile status."""
+
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+
+    module_loaded = any(
+        line.lower() == "apparmor module is loaded."
+        for line in lines
+    )
+
+    enforcing_line = next(
+        (line for line in lines if "profiles are in enforce mode." in line),
+        None,
+    )
+
+    if not module_loaded:
+        return (
+            Status.FAIL,
+            "AppArmor module is not loaded",
+            [],
+        )
+
+    if enforcing_line is None:
+        return (
+            Status.ERROR,
+            "Unable to determine enforcing profile count",
+            [],
+        )
+
+    try:
+        enforcing_count = int(enforcing_line.split()[0])
+    except (ValueError, IndexError):
+        return (
+            Status.ERROR,
+            "Unable to parse enforcing profile count",
+            [enforcing_line],
+        )
+
+    evidence = [
+        "AppArmor module is loaded",
+        enforcing_line,
+    ]
+
+    if enforcing_count == 0:
+        return (
+            Status.FAIL,
+            "No AppArmor profiles are in enforce mode",
+            evidence,
+        )
+
+    return (
+        Status.PASS,
+        f"AppArmor is loaded with {enforcing_count} enforcing profile(s)",
+        evidence,
+    )

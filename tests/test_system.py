@@ -1,4 +1,4 @@
-from sentinel.checks.system import evaluate_apt_periodic_config, check_reboot_required
+from sentinel.checks.system import evaluate_apt_periodic_config, check_reboot_required, evaluate_apparmor_status
 from sentinel.models import Status
 from unittest.mock import patch
 
@@ -64,3 +64,54 @@ def test_reboot_required_returns_warn_when_marker_exists():
 
     assert result.status == Status.WARN
     assert result.message == "System reboot is required"
+
+
+def test_apparmor_loaded_with_enforcing_profiles():
+    output = (
+        "apparmor module is loaded.\n"
+        "239 profiles are loaded.\n"
+        "161 profiles are in enforce mode.\n"
+        "3 profiles are in complain mode."
+    )
+
+    status, message, evidence = evaluate_apparmor_status(output)
+
+    assert status == Status.PASS
+    assert "161 enforcing profile(s)" in message
+
+
+def test_apparmor_module_not_loaded():
+    output = (
+        "apparmor module is not loaded.\n"
+        "0 profiles are loaded."
+    )
+
+    status, message, evidence = evaluate_apparmor_status(output)
+
+    assert status == Status.FAIL
+    assert message == "AppArmor module is not loaded"
+
+
+def test_apparmor_no_enforcing_profiles():
+    output = (
+        "apparmor module is loaded.\n"
+        "10 profiles are loaded.\n"
+        "0 profiles are in enforce mode."
+    )
+
+    status, message, evidence = evaluate_apparmor_status(output)
+
+    assert status == Status.FAIL
+    assert message == "No AppArmor profiles are in enforce mode"
+
+
+def test_apparmor_missing_enforcing_count():
+    output = (
+        "apparmor module is loaded.\n"
+        "10 profiles are loaded."
+    )
+
+    status, message, evidence = evaluate_apparmor_status(output)
+
+    assert status == Status.ERROR
+    assert message == "Unable to determine enforcing profile count"

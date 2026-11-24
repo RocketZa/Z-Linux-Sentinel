@@ -49,3 +49,5 @@ checks:
   SYS-01: true
 
   SYS-02: true
+
+  SEC-01: true
