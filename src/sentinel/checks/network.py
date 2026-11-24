@@ -3,6 +3,66 @@ import subprocess
 from sentinel.models import CheckResult, Status, Severity
 from sentinel.registry import check
 
+
+def get_ufw_status() -> str:
+    """Retrieve the current UFW firewall status."""
+
+    result = subprocess.run(
+        ["ufw", "status", "verbose"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    return result.stdout
+
+
+def evaluate_ufw_status(output: str) -> tuple[Status, str, list[str]]:
+    """Evaluate UFW status and default incoming policy."""
+
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+
+    status_line = next(
+        (line for line in lines if line.startswith("Status:")),
+        None,
+    )
+
+    if status_line is None:
+        return Status.ERROR, "Unable to determine UFW status", []
+
+    if status_line == "Status: inactive":
+        return Status.FAIL, "UFW firewall is inactive", [status_line]
+
+    if status_line != "Status: active":
+        return Status.ERROR, "Unrecognized UFW status", [status_line]
+
+    incoming_policy = next(
+        (
+            line for line in lines
+            if line.startswith("Default:")
+        ),
+        None,
+    )
+
+    if incoming_policy is None:
+        return Status.ERROR, "Unable to determine default firewall policy", []
+
+    evidence = [status_line, incoming_policy]
+
+    if "deny (incoming)" not in incoming_policy.lower():
+        return (
+            Status.FAIL,
+            "Default incoming firewall policy is not deny",
+            evidence,
+        )
+
+    return (
+        Status.PASS,
+        "UFW is active with default incoming traffic denied",
+        evidence,
+    )
+
+
 def is_non_loopback_address(address: str) -> bool:
     """Return whether an IP address is not loopback."""
 
@@ -173,4 +233,48 @@ def check_network_listeners(cfg=None) -> CheckResult:
         evidence=[
             f"Inspected {len(listeners)} listening socket(s)",
         ],
+    )
+
+
+@check(
+    check_id="NET-02",
+    title="Firewall configuration",
+    module="Network Security",
+    severity=Severity.HIGH,
+    requires_root=True,
+    remediation=(
+        "Enable UFW and configure the default incoming policy to deny "
+        "unsolicited inbound traffic."
+    ),
+)
+def check_firewall_status(cfg=None) -> CheckResult:
+    """Audit UFW firewall status and default incoming policy."""
+
+    try:
+        output = get_ufw_status()
+
+    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+        error = getattr(exc, "stderr", None)
+        message = error.strip() if error else str(exc)
+
+        return CheckResult(
+            check_id="NET-02",
+            title="Firewall configuration",
+            module="Network Security",
+            severity=Severity.HIGH,
+            status=Status.ERROR,
+            message="Unable to retrieve UFW status",
+            evidence=[message],
+        )
+
+    status, message, evidence = evaluate_ufw_status(output)
+
+    return CheckResult(
+        check_id="NET-02",
+        title="Firewall configuration",
+        module="Network Security",
+        severity=Severity.HIGH,
+        status=status,
+        message=message,
+        evidence=evidence,
     )

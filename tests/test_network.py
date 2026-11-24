@@ -2,8 +2,8 @@
 import pytest
 import subprocess
 import sentinel.checks.network as network_module
-from sentinel.checks.network import is_non_loopback_address
-from sentinel.checks.network import parse_ss_output
+from sentinel.checks.network import is_non_loopback_address, parse_ss_output, evaluate_ufw_status
+from sentinel.models import Status
 
 
 @pytest.mark.parametrize(
@@ -248,3 +248,56 @@ def test_check_network_listeners_ignores_loopback(monkeypatch):
     )
 
     assert result.status == network_module.Status.PASS
+
+
+def test_evaluate_ufw_inactive():
+    output = "Status: inactive"
+
+    status, message, evidence = evaluate_ufw_status(output)
+
+    assert status == Status.FAIL
+    assert message == "UFW firewall is inactive"
+    assert "Status: inactive" in evidence
+
+
+def test_evaluate_ufw_active_deny_incoming():
+    output = (
+        "Status: active\n"
+        "Logging: on (low)\n"
+        "Default: deny (incoming), allow (outgoing), disabled (routed)"
+    )
+
+    status, message, evidence = evaluate_ufw_status(output)
+
+    assert status == Status.PASS
+    assert "deny (incoming)" in evidence[1]
+
+
+def test_evaluate_ufw_active_allow_incoming():
+    output = (
+        "Status: active\n"
+        "Default: allow (incoming), allow (outgoing), disabled (routed)"
+    )
+
+    status, message, evidence = evaluate_ufw_status(output)
+
+    assert status == Status.FAIL
+    assert message == "Default incoming firewall policy is not deny"
+
+
+def test_evaluate_ufw_missing_status():
+    output = "Logging: on (low)"
+
+    status, message, evidence = evaluate_ufw_status(output)
+
+    assert status == Status.ERROR
+    assert message == "Unable to determine UFW status"
+
+
+def test_evaluate_ufw_missing_default_policy():
+    output = "Status: active\nLogging: on (low)"
+
+    status, message, evidence = evaluate_ufw_status(output)
+
+    assert status == Status.ERROR
+    assert message == "Unable to determine default firewall policy"

@@ -43,3 +43,9 @@ checks:
   NET-01:
     allowed_listeners: []
     
+
+  NET-02: true
+
+  SYS-01: true
+
+  SYS-02: true
