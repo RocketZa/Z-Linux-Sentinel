@@ -1,19 +1,20 @@
-from sentinel.checks.files import scan_directory
 import stat
-from sentinel.checks.files import scan_privileged_binaries, check_world_writable, privileged_binary_issue, check_privileged_binaries
-
 
 from sentinel.checks.files import (
     check_critical_file_permissions,
+    check_privileged_binaries,
+    check_world_writable,
     evaluate_file,
     evaluate_metadata,
     get_file_metadata,
     mode_is_not_looser,
     ownership_matches,
+    privileged_binary_issue,
+    scan_directory,
+    scan_privileged_binaries,
     world_writable_issue,
 )
 from sentinel.models import Status
-
 
 # FILE-01: Permission tests
 

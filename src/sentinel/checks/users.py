@@ -1,8 +1,10 @@
+import re
 from pathlib import Path
 
 from sentinel.models import CheckResult, Severity, Status
 from sentinel.registry import check
-import re
+
+
 def uid0_accounts(passwd_text: str) -> list[str]:
     """Return usernames of all accounts with UID 0."""
     out = []

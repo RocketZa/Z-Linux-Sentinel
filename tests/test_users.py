@@ -1,6 +1,4 @@
-from sentinel.checks.users import admin_group_members
-from sentinel.checks.users import uid0_accounts
-from sentinel.checks.users import nopasswd_all_rules
+from sentinel.checks.users import admin_group_members, nopasswd_all_rules, uid0_accounts
 
 
 def test_detects_uid0_accounts():

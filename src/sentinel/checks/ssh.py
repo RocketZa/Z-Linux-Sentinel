@@ -1,7 +1,8 @@
 import subprocess
 
-from sentinel.models import CheckResult, Status, Severity
+from sentinel.models import CheckResult, Severity, Status
 from sentinel.registry import check
+
 
 def get_sshd_config() -> dict:
     """Retrieve effective SSH daemon configuration."""
@@ -29,7 +30,7 @@ def validate_sshd_config() -> tuple[bool, str]:
     """Validate SSH daemon configuration syntax."""
 
     try:
-        result = subprocess.run(
+        subprocess.run(
             ["sshd", "-t"],
             capture_output=True,
             text=True,

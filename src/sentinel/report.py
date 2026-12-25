@@ -24,6 +24,7 @@ def print_terminal(results: list[CheckResult]) -> None:
     total = len(results)
     passed = sum(r.status.value == "PASS" for r in results)
     failed = sum(r.status.value == "FAIL" for r in results)
+    warned = sum(r.status.value == "WARN" for r in results)
     skipped = sum(r.status.value == "SKIP" for r in results)
     errors = sum(r.status.value == "ERROR" for r in results)
 
@@ -31,6 +32,7 @@ def print_terminal(results: list[CheckResult]) -> None:
     print(f"Total checks: {total}")
     print(f"Passed:       {passed}")
     print(f"Failed:       {failed}")
+    print(f"Warnings:     {warned}")
     print(f"Skipped:      {skipped}")
     print(f"Errors:       {errors}")
     print("=========================================\n")

@@ -1,8 +1,10 @@
 
-import pytest
 import subprocess
+
+import pytest
+
 import sentinel.checks.network as network_module
-from sentinel.checks.network import is_non_loopback_address, parse_ss_output, evaluate_ufw_status
+from sentinel.checks.network import evaluate_ufw_status, is_non_loopback_address, parse_ss_output
 from sentinel.models import Status
 
 

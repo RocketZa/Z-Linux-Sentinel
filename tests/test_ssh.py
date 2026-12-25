@@ -1,14 +1,15 @@
 
 import subprocess
+
 import pytest
 
 import sentinel.checks.ssh as ssh_module
 from sentinel.checks.ssh import (
-    evaluate_root_login,
+    evaluate_empty_passwords,
     evaluate_password_authentication,
+    evaluate_root_login,
     get_sshd_config,
     validate_sshd_config,
-    evaluate_empty_passwords
 )
 from sentinel.models import Status
 

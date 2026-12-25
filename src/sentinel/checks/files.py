@@ -1,12 +1,11 @@
 
-import os
-import stat
-import pwd
 import grp
+import os
+import pwd
+import stat
 
-from sentinel.models import CheckResult, Status, Severity
+from sentinel.models import CheckResult, Severity, Status
 from sentinel.registry import check
-
 
 FILE_BASELINE = {
     "/etc/passwd": {

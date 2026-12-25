@@ -1,7 +1,9 @@
 import subprocess
-from sentinel.models import CheckResult, Status, Severity
-from sentinel.registry import check
 from pathlib import Path
+
+from sentinel.models import CheckResult, Severity, Status
+from sentinel.registry import check
+
 
 def is_unattended_upgrades_installed() -> bool:
     result = subprocess.run(
@@ -178,15 +180,6 @@ def check_reboot_required(cfg=None) -> CheckResult:
     )
 
 
-@check(
-    check_id="SEC-01",
-    title="AppArmor enforcement",
-    module="System Security",
-    severity=Severity.HIGH,
-    requires_root=True,
-    remediation="Enable AppArmor and ensure security profiles are loaded in enforce mode.",
-)
-
 
 @check(
     check_id="SEC-02",
@@ -231,6 +224,14 @@ def check_journald(cfg=None) -> CheckResult:
         evidence=evidence,
     )
 
+@check(
+    check_id="SEC-01",
+    title="AppArmor enforcement",
+    module="System Security",
+    severity=Severity.HIGH,
+    requires_root=True,
+    remediation="Enable AppArmor and ensure security profiles are loaded in enforce mode.",
+)
 
 def check_apparmor(cfg=None) -> CheckResult:
     try:

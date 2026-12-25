@@ -1,7 +1,7 @@
-import os
-from sentinel.policy import load_policy
 from sentinel.models import CheckResult, Status
+from sentinel.policy import load_policy
 from sentinel.registry import REGISTRY
+from sentinel.utils import is_root
 
 
 def run_checks(cfg=None, policy_path=None) -> list[CheckResult]:
@@ -26,7 +26,7 @@ def run_checks(cfg=None, policy_path=None) -> list[CheckResult]:
             continue
 
         # Skip checks that require root privileges.
-        if check.requires_root and os.geteuid() != 0:
+        if check.requires_root and not is_root():
             results.append(
                 CheckResult(
                     check_id=check.id,
@@ -75,32 +75,3 @@ def run_checks(cfg=None, policy_path=None) -> list[CheckResult]:
     return results
 
 
-def test_runner_executes_ssh_03(tmp_path, monkeypatch):
-    monkeypatch.setattr(runner_module.os, "geteuid", lambda: 0)
-
-    monkeypatch.setattr(
-        "sentinel.checks.ssh.validate_sshd_config",
-        lambda: (True, "SSH configuration syntax is valid"),
-    )
-
-    monkeypatch.setattr(
-        "sentinel.checks.ssh.get_sshd_config",
-        lambda: {"permitemptypasswords": "no"},
-    )
-
-    policy_file = tmp_path / "policy.yaml"
-    policy_file.write_text(
-        """
-version: 1
-checks:
-  SSH-03: true
-"""
-    )
-
-    results = run_checks(policy_path=policy_file)
-
-    ssh_result = next(
-        result for result in results if result.check_id == "SSH-03"
-    )
-
-    assert ssh_result.status == Status.PASS

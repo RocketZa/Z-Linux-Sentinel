@@ -1,6 +1,7 @@
 import ipaddress
 import subprocess
-from sentinel.models import CheckResult, Status, Severity
+
+from sentinel.models import CheckResult, Severity, Status
 from sentinel.registry import check
 
 

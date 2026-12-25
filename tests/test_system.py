@@ -1,6 +1,12 @@
-from sentinel.checks.system import evaluate_apt_periodic_config, check_reboot_required, evaluate_apparmor_status, evaluate_journald_status
-from sentinel.models import Status
 from unittest.mock import patch
+
+from sentinel.checks.system import (
+    check_reboot_required,
+    evaluate_apparmor_status,
+    evaluate_apt_periodic_config,
+    evaluate_journald_status,
+)
+from sentinel.models import Status
 
 
 def test_apt_periodic_both_enabled():

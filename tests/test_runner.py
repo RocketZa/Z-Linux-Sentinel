@@ -1,21 +1,20 @@
+
 import sentinel.checks.files
-import sentinel.runner as runner_module
-import sentinel.checks.ssh
-from sentinel.runner import run_checks
-from sentinel.models import Status
 import sentinel.checks.network as network_module
+import sentinel.checks.ssh
+import sentinel.runner as runner_module
+from sentinel.models import Status
+from sentinel.runner import run_checks
 
 
 def test_runner_executes_file_02(tmp_path, monkeypatch):
-    # Simulate root privileges for this test only.
-    monkeypatch.setattr(runner_module.os, "geteuid", lambda: 0)
+    # Simulate root privileges.
+    monkeypatch.setattr(runner_module, "is_root", lambda: True)
 
-    # Create a temporary directory with a clean file.
     clean_file = tmp_path / "clean.txt"
     clean_file.write_text("safe")
     clean_file.chmod(0o644)
 
-    # Create a temporary policy.
     policy_file = tmp_path / "test_policy.yaml"
     policy_file.write_text(
         f"""
@@ -27,7 +26,6 @@ checks:
 """
     )
 
-    # Execute checks using the temporary policy.
     results = run_checks(policy_path=policy_file)
 
     file_02 = next(
@@ -41,14 +39,12 @@ checks:
 
 def test_runner_executes_file_03(tmp_path, monkeypatch):
     # Simulate root privileges.
-    monkeypatch.setattr(runner_module.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(runner_module, "is_root", lambda: True)
 
-    # Create a clean temporary file.
     clean_file = tmp_path / "clean.txt"
     clean_file.write_text("safe")
     clean_file.chmod(0o755)
 
-    # Create a temporary policy.
     policy_file = tmp_path / "test_policy.yaml"
     policy_file.write_text(
         f"""
@@ -73,13 +69,10 @@ checks:
 
 
 def test_runner_executes_ssh_01(monkeypatch, tmp_path):
-    import sentinel.runner as runner_module
     import sentinel.checks.ssh as ssh_module
 
-    # Simulate root privileges.
-    monkeypatch.setattr(runner_module.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(runner_module, "is_root", lambda: True)
 
-    # Mock effective SSH configuration.
     monkeypatch.setattr(
         ssh_module,
         "get_sshd_config",
@@ -107,7 +100,7 @@ checks:
 
 
 def test_runner_executes_ssh_02(tmp_path, monkeypatch):
-    monkeypatch.setattr(runner_module.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(runner_module, "is_root", lambda: True)
 
     monkeypatch.setattr(
         "sentinel.checks.ssh.get_sshd_config",
@@ -126,15 +119,15 @@ checks:
     results = run_checks(policy_path=policy_file)
 
     ssh_result = next(
-        result for result in results if result.check_id == "SSH-02"
+        result for result in results
+        if result.check_id == "SSH-02"
     )
 
     assert ssh_result.status == Status.PASS
 
 
-
 def test_runner_executes_net_01_pass(tmp_path, monkeypatch):
-    monkeypatch.setattr(runner_module.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(runner_module, "is_root", lambda: True)
 
     listeners = [
         {
@@ -177,7 +170,7 @@ checks:
 
 
 def test_runner_executes_net_01_fail(tmp_path, monkeypatch):
-    monkeypatch.setattr(runner_module.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(runner_module, "is_root", lambda: True)
 
     listeners = [
         {
@@ -214,3 +207,35 @@ checks:
 
     assert net_01.status == Status.FAIL
     assert net_01.check_id == "NET-01"
+
+
+def test_runner_executes_ssh_03(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner_module, "is_root", lambda: True)
+
+    monkeypatch.setattr(
+        "sentinel.checks.ssh.validate_sshd_config",
+        lambda: (True, "SSH configuration syntax is valid"),
+    )
+
+    monkeypatch.setattr(
+        "sentinel.checks.ssh.get_sshd_config",
+        lambda: {"permitemptypasswords": "no"},
+    )
+
+    policy_file = tmp_path / "policy.yaml"
+    policy_file.write_text(
+        """
+version: 1
+checks:
+  SSH-03: true
+"""
+    )
+
+    results = run_checks(policy_path=policy_file)
+
+    ssh_result = next(
+        result for result in results
+        if result.check_id == "SSH-03"
+    )
+
+    assert ssh_result.status == Status.PASS
